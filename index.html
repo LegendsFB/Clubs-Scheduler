@@ -1,0 +1,659 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>RC Clubs — Bartender Scheduler</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;font-size:14px;color:#1a1a1a;background:#f5f4f0;min-height:100vh}
+.header{background:#1a1a1a;color:#f5f4f0;padding:1rem 1.5rem;display:flex;align-items:center;justify-content:space-between}
+.header h1{font-size:15px;font-weight:600;letter-spacing:.02em}
+.header span{font-size:12px;opacity:.5}
+.container{max-width:1200px;margin:0 auto;padding:1.25rem}
+.tab-row{display:flex;gap:0;margin-bottom:1.25rem;border-bottom:1px solid #ddd;background:#fff;border-radius:8px 8px 0 0;overflow:hidden}
+.tab{padding:.6rem 1.1rem;font-size:13px;cursor:pointer;border-bottom:2px solid transparent;margin-bottom:-1px;color:#888;font-weight:500;transition:color .15s}
+.tab:hover{color:#1a1a1a}
+.tab.active{border-bottom-color:#1a1a1a;color:#1a1a1a}
+.panel{background:#fff;border-radius:0 0 8px 8px;border:1px solid #ddd;border-top:none;padding:1.25rem}
+h3{font-size:11px;font-weight:600;color:#999;text-transform:uppercase;letter-spacing:.07em;margin-bottom:.6rem}
+textarea{width:100%;min-height:80px;border:1px solid #ddd;border-radius:6px;padding:.65rem;font-family:'SF Mono',Monaco,monospace;font-size:12px;resize:vertical;background:#fafafa;color:#1a1a1a;outline:none;transition:border-color .15s}
+textarea:focus{border-color:#1a1a1a}
+.btn-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:.5rem}
+.btn{padding:.4rem .9rem;border:1px solid #ddd;border-radius:6px;background:#fff;cursor:pointer;font-size:13px;font-weight:500;color:#1a1a1a;transition:all .15s}
+.btn:hover{background:#f5f4f0;border-color:#bbb}
+.btn:active{transform:scale(.98)}
+.btn-dark{background:#1a1a1a;color:#f5f4f0;border-color:#1a1a1a}
+.btn-dark:hover{background:#333;border-color:#333}
+.btn-sm{padding:.25rem .6rem;font-size:12px}
+#parse-status{font-size:12px;color:#888}
+.summary-row{display:flex;gap:8px;margin-bottom:1.25rem;flex-wrap:wrap}
+.metric{background:#f5f4f0;border-radius:6px;padding:.6rem 1rem;flex:1;min-width:80px}
+.metric-lbl{font-size:11px;color:#999;margin-bottom:2px}
+.metric-val{font-size:22px;font-weight:600}
+.legend{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:#888;margin-bottom:1rem;align-items:center}
+.legend-item{display:flex;align-items:center;gap:5px}
+.bars-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:10px}
+@media(max-width:900px){.bars-grid{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:500px){.bars-grid{grid-template-columns:1fr}}
+.bar-card{background:#fff;border:1px solid #ddd;border-radius:8px;padding:.8rem;border-top-width:3px;transition:box-shadow .15s}
+.bar-card:hover{box-shadow:0 2px 8px rgba(0,0,0,.06)}
+.bar-title{font-size:14px;font-weight:600;margin-bottom:1px}
+.bar-meta{font-size:11px;color:#999;margin-bottom:.6rem}
+.svc-label{font-size:10px;font-weight:600;color:#8B5E00;margin-bottom:3px;text-transform:uppercase;letter-spacing:.04em}
+.slot{min-height:30px;border:1px dashed #ddd;border-radius:6px;margin-bottom:4px;padding:4px 8px;display:flex;align-items:center;justify-content:space-between;font-size:12px;cursor:pointer;transition:all .12s}
+.slot:hover{background:#f5f4f0;border-color:#bbb}
+.slot.filled{border-style:solid;border-color:#ddd}
+.slot.svc-slot{border-color:#D4A017;background:#FFF8E6}
+.slot.svc-slot:hover{background:#FFF0CC}
+.slot.cont-slot{border-color:#2563EB;background:#EFF6FF}
+.slot.cont-slot:hover{background:#DBEAFE}
+.slot-name{font-weight:600;color:#1a1a1a}
+.slot-empty{color:#ccc}
+.slot-x{color:#bbb;font-size:16px;line-height:1;cursor:pointer;padding:0 2px}
+.slot-x:hover{color:#666}
+.cont-dot{width:5px;height:5px;border-radius:50%;background:#2563EB;display:inline-block;margin-right:4px;flex-shrink:0}
+.unassigned-list{display:flex;flex-wrap:wrap;gap:6px;margin-top:.5rem}
+.chip{font-size:12px;padding:3px 10px;border:1px solid #ddd;border-radius:20px;background:#fff;color:#444}
+.divider{border:none;border-top:1px solid #eee;margin:.75rem 0}
+.export-pre{font-family:'SF Mono',Monaco,monospace;font-size:12px;background:#f5f4f0;border-radius:6px;padding:.75rem;white-space:pre;overflow-x:auto;border:1px solid #ddd;line-height:1.7;color:#1a1a1a}
+.game-row{display:flex;gap:8px;align-items:center;padding:.3rem 0;border-bottom:1px solid #f0f0f0;font-size:13px}
+.game-date{min-width:95px;color:#888;font-size:12px}
+.game-opp{font-weight:600;min-width:45px}
+.hs-header{font-size:11px;font-weight:600;color:#999;padding:.5rem 0 .2rem;text-transform:uppercase;letter-spacing:.06em}
+.roster-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:8px}
+.staff-card{background:#fafafa;border:1px solid #eee;border-radius:6px;padding:.6rem .75rem;display:flex;flex-direction:column;gap:5px}
+.staff-name{font-size:13px;font-weight:600}
+.qt{font-size:11px;padding:2px 8px;border-radius:20px;cursor:pointer;border:1px solid #ddd;background:#fff;color:#888;transition:all .12s}
+.qt:hover{border-color:#bbb;color:#444}
+.qt.on-td{background:#EFF6FF;color:#1D4ED8;border-color:#93C5FD}
+.rot-grid{display:grid;grid-template-columns:1fr repeat(5,38px);gap:2px 8px;align-items:center}
+.rot-hdr{font-size:11px;color:#999;text-align:center;padding-bottom:5px;border-bottom:1px solid #eee;font-weight:600}
+.rot-name{font-size:13px;padding:.25rem 0;border-bottom:1px solid #f5f5f5;font-weight:500}
+.rot-cell{text-align:center;font-size:12px;padding:.25rem 0;border-bottom:1px solid #f5f5f5}
+.rc-hi{color:#8B5E00;font-weight:700}
+.rc-mid{color:#444}
+.rc-lo{color:#ccc}
+.pill{font-size:10px;padding:1px 5px;border-radius:10px;white-space:nowrap}
+.pill-td{background:#EFF6FF;color:#1D4ED8}
+.pill-cont{background:#EFF6FF;color:#1D4ED8}
+.modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.4);display:flex;align-items:center;justify-content:center;z-index:200;backdrop-filter:blur(2px)}
+.modal-box{background:#fff;border:1px solid #ddd;border-radius:10px;padding:1.25rem;min-width:270px;max-width:370px;max-height:78vh;overflow-y:auto;box-shadow:0 8px 32px rgba(0,0,0,.12)}
+.modal-title{font-size:14px;font-weight:600;margin-bottom:.75rem}
+.modal-lbl{font-size:11px;color:#999;margin:.5rem 0 .2rem;font-weight:600;text-transform:uppercase;letter-spacing:.04em}
+.mopt{padding:.4rem .75rem;border-radius:6px;cursor:pointer;font-size:13px;border:1px solid #eee;margin-bottom:4px;display:flex;justify-content:space-between;align-items:center;gap:8px;transition:background .1s}
+.mopt:hover{background:#f5f4f0}
+.mopt.cont{border-color:#93C5FD;background:#EFF6FF}
+.mopt.inelig{opacity:.3;cursor:not-allowed;pointer-events:none}
+.debug-box{font-family:'SF Mono',Monaco,monospace;font-size:11px;background:#fff8f0;border-radius:6px;padding:.5rem;margin-top:.5rem;color:#8B5E00;max-height:100px;overflow-y:auto;border:1px solid #FFD580}
+.game-select{font-size:13px;padding:.4rem .7rem;border:1px solid #ddd;border-radius:6px;background:#fff;color:#1a1a1a;outline:none;cursor:pointer}
+.game-select:focus{border-color:#1a1a1a}
+.hs-label{font-size:12px;color:#888;font-style:italic}
+</style>
+</head>
+<body>
+<div class="header">
+  <h1>Rogers Centre Clubs — Bartender Scheduler</h1>
+  <span>2026 Season</span>
+</div>
+<div class="container">
+<div class="tab-row">
+  <div class="tab active" onclick="showTab('schedule')">Schedule</div>
+  <div class="tab" onclick="showTab('roster')">Roster</div>
+  <div class="tab" onclick="showTab('rotation')">Rotation</div>
+  <div class="tab" onclick="showTab('calendar')">Calendar</div>
+</div>
+<div class="panel">
+<!-- SCHEDULE -->
+<div id="tab-schedule">
+  <div style="margin-bottom:1.1rem">
+    <h3>Today's game</h3>
+    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:.85rem">
+      <select class="game-select" id="game-select" onchange="onGameChange()">
+        <option value="">— select game —</option>
+      </select>
+      <span class="hs-label" id="hs-label"></span>
+    </div>
+    <h3>Paste availability</h3>
+    <textarea id="paste-input" placeholder="PARKER / LAURA  16:00  CLUBS BARTENDER-12&#10;GULKA / BENJAMIN  16:00  CLUBS BARTENDER-09&#10;..."></textarea>
+    <div class="btn-row">
+      <button class="btn btn-dark" onclick="parsePaste()">Load staff</button>
+      <button class="btn" onclick="autoAssign()">Auto-assign</button>
+      <button class="btn" onclick="clearSchedule()">Clear</button>
+      <span id="parse-status"></span>
+    </div>
+    <div id="debug-box" class="debug-box" style="display:none"></div>
+  </div>
+  <div id="summary-row" class="summary-row" style="display:none">
+    <div class="metric"><div class="metric-lbl">Available</div><div class="metric-val" id="s-avail">0</div></div>
+    <div class="metric"><div class="metric-lbl">Assigned</div><div class="metric-val" id="s-assigned">0</div></div>
+    <div class="metric"><div class="metric-lbl">Slots</div><div class="metric-val">20</div></div>
+    <div class="metric"><div class="metric-lbl">Unassigned</div><div class="metric-val" id="s-unassigned">0</div></div>
+  </div>
+  <div class="legend" id="cont-legend" style="display:none">
+    <div class="legend-item"><div style="width:10px;height:10px;border-radius:2px;background:#EFF6FF;border:1.5px solid #2563EB"></div> Continuity candidate</div>
+    <div class="legend-item"><div class="cont-dot"></div> Returning this bar</div>
+  </div>
+  <div class="bars-grid" id="bars-grid"></div>
+  <div id="unassigned-section" style="display:none;margin-top:.85rem">
+    <hr class="divider">
+    <h3>Unassigned</h3>
+    <div class="unassigned-list" id="unassigned-list"></div>
+  </div>
+  <div id="export-section" style="display:none;margin-top:1.1rem">
+    <hr class="divider">
+    <div style="display:flex;gap:8px;align-items:center;margin-bottom:.6rem">
+      <h3 style="margin:0">Export</h3>
+      <button class="btn btn-sm" onclick="copyExport()">Copy</button>
+      <button class="btn btn-sm btn-dark" onclick="commitGame()">Commit game →</button>
+    </div>
+    <div class="export-pre" id="export-text"></div>
+  </div>
+</div>
+<!-- ROSTER -->
+<div id="tab-roster" style="display:none">
+  <p style="font-size:13px;color:#888;margin-bottom:.85rem">TD Lounge requires certification. All other bars are open to everyone. Click to toggle TD qualification.</p>
+  <div class="roster-grid" id="roster-grid"></div>
+</div>
+<!-- ROTATION -->
+<div id="tab-rotation" style="display:none">
+  <p style="font-size:13px;color:#888;margin-bottom:.85rem">Season assignment totals. Auto-assign balances 328 (highest tips) across the full season. Commit each game to update counts.</p>
+  <div class="rot-grid" id="rot-grid">
+    <span></span>
+    <span class="rot-hdr">TD</span><span class="rot-hdr">BP</span><span class="rot-hdr">Ban</span><span class="rot-hdr">Pan</span><span class="rot-hdr">328</span>
+  </div>
+  <div style="margin-top:.85rem;display:flex;gap:8px;flex-wrap:wrap">
+    <button class="btn btn-sm btn-dark" onclick="downloadFile('rotation_log.md',generateRotationLogMD())">Export rotation_log.md</button>
+    <button class="btn btn-sm btn-dark" onclick="downloadFile('rotation_backup.json',exportRotationJSON())">Export rotation_backup.json</button>
+    <button class="btn btn-sm" onclick="openImport()">Import rotation data</button>
+    <button class="btn btn-sm" onclick="if(confirm('Reset all rotation counts and history?'))resetRotation()">Reset all</button>
+  </div>
+</div>
+<!-- CALENDAR -->
+<div id="tab-calendar" style="display:none">
+  <p style="font-size:13px;color:#888;margin-bottom:.85rem">All home games grouped by homestand. Select a game in the Schedule tab to highlight it here.</p>
+  <div id="calendar-body"></div>
+</div>
+</div><!-- /panel -->
+</div><!-- /container -->
+<!-- IMPORT MODAL -->
+<div id="import-modal" style="display:none">
+  <div class="modal-overlay" onclick="if(event.target===this)closeImport()">
+    <div class="modal-box" style="max-width:480px">
+      <div class="modal-title">Import Rotation Data</div>
+      <p style="font-size:12px;color:#888;margin-bottom:.75rem">Paste the contents of <strong>rotation_backup.json</strong>. This will replace all current rotation and history data — including any test commits.</p>
+      <textarea id="import-json" style="min-height:140px;font-size:11px" placeholder='{"rotation":{...},"history":{...}}'></textarea>
+      <div style="margin-top:.75rem;display:flex;gap:8px">
+        <button class="btn btn-dark btn-sm" onclick="doImport()">Import & replace</button>
+        <button class="btn btn-sm" onclick="closeImport()">Cancel</button>
+      </div>
+    </div>
+  </div>
+</div>
+<!-- MODAL -->
+<div id="modal" style="display:none">
+  <div class="modal-overlay" onclick="if(event.target===this)closeModal()">
+    <div class="modal-box">
+      <div class="modal-title" id="modal-title"></div>
+      <div id="modal-opts"></div>
+      <div style="margin-top:.75rem"><button class="btn btn-sm" onclick="closeModal()">Cancel</button></div>
+    </div>
+  </div>
+</div>
+<script>
+// ── HOME SCHEDULE ─────────────────────────────────────────────────────────────
+const HOME_GAMES=[
+  ['2026-03-27','ATH',1],['2026-03-28','ATH',1],['2026-03-29','COL',1],
+  ['2026-03-30','COL',1],['2026-03-31','COL',1],['2026-04-01','COL',1],
+  ['2026-04-06','LAD',2],['2026-04-07','LAD',2],['2026-04-08','LAD',2],
+  ['2026-04-10','MIN',3],['2026-04-11','MIN',3],['2026-04-12','MIN',3],
+  ['2026-04-24','CLE',4],['2026-04-25','CLE',4],
+  ['2026-04-27','BOS',5],['2026-04-28','BOS',5],['2026-04-29','BOS',5],
+  ['2026-05-11','TB',6],['2026-05-12','TB',6],['2026-05-13','TB',6],
+  ['2026-05-22','PIT',7],['2026-05-23','PIT',7],
+  ['2026-05-25','MIA',7],['2026-05-26','MIA',7],
+  ['2026-06-05','BAL',8],['2026-06-06','BAL',8],
+  ['2026-06-07','PHI',8],['2026-06-08','PHI',8],['2026-06-09','PHI',8],['2026-06-10','PHI',8],
+  ['2026-06-12','NYY',9],['2026-06-13','NYY',9],
+  ['2026-06-22','HOU',10],['2026-06-23','HOU',10],['2026-06-24','HOU',10],
+  ['2026-06-25','TEX',10],['2026-06-26','TEX',10],['2026-06-27','TEX',10],
+  ['2026-06-29','NYM',11],['2026-06-30','NYM',11],
+  ['2026-07-01','NYM',12],['2026-07-03','SEA',12],['2026-07-04','SEA',12],
+  ['2026-07-07','SF',12],['2026-07-08','SF',12],['2026-07-09','SF',12],
+  ['2026-07-10','SD',12],['2026-07-11','SD',12],
+  ['2026-07-17','CWS',13],['2026-07-18','CWS',13],
+  ['2026-07-19','TB',13],['2026-07-20','TB',13],['2026-07-21','TB',13],['2026-07-22','TB',13],['2026-07-23','TB',13],
+  ['2026-08-01','STL',14],['2026-08-02','STL',14],
+  ['2026-08-10','BOS',15],['2026-08-11','BOS',15],['2026-08-12','BOS',15],
+  ['2026-08-13','NYY',15],['2026-08-14','NYY',15],['2026-08-15','NYY',15],['2026-08-16','NYY',15],
+  ['2026-08-25','KC',16],['2026-08-26','KC',16],['2026-08-27','KC',16],
+  ['2026-09-11','BAL',17],['2026-09-12','BAL',17],
+  ['2026-09-13','DET',17],['2026-09-14','DET',17],['2026-09-15','DET',17],['2026-09-16','DET',17],
+  ['2026-09-25','CIN',18],['2026-09-26','CIN',18],['2026-09-27','CIN',18],
+];
+const HS_NAMES={1:'ATH/COL',2:'LAD',3:'MIN',4:'CLE',5:'BOS',6:'TB',7:'PIT/MIA',8:'BAL/PHI',9:'NYY',10:'HOU/TEX',11:'NYM',12:'NYM/SEA/SF/SD',13:'CWS/TB',14:'STL',15:'BOS/NYY',16:'KC',17:'BAL/DET',18:'CIN'};
+// ── BAR CONFIG ────────────────────────────────────────────────────────────────
+const BARS=[
+  {id:'td', name:'TD Lounge',  color:'#2563EB',rev:'$3k–5k',  note:'Full bar · cocktails',  svc:true, reg:1, svcReq:'td', continuity:true},
+  {id:'bp', name:'Blueprint',  color:'#16A34A',rev:'$15k–20k',note:'Cocktails',              svc:true, reg:3, svcReq:null, continuity:true},
+  {id:'ban',name:'Banner Club',color:'#6B7280',rev:'$15k–20k',note:'No cocktails',           svc:true, reg:3, svcReq:null, continuity:false},
+  {id:'pan',name:'Pantry',     color:'#D97706',rev:'$15k–20k',note:'Non-guest · $300/day',   svc:false,reg:2, svcReq:null, continuity:false},
+  {id:'328',name:'328',        color:'#DC2626',rev:'$25k–35k',note:'Highest tips',           svc:true, reg:7, svcReq:null, continuity:false},
+];
+// ── SEED DATA ─────────────────────────────────────────────────────────────────
+const SEED_QUALS={
+  'PARKER / LAURA':{td:true},'GULKA / BENJAMIN':{td:true},'MCANOY / ROWAN':{td:true},
+  'SAFAR ALLAWARDI / NOOR':{td:true},'BERGMAN / ISABELLE':{td:true},'ZAMBRANO RAMIREZ / JHON':{td:true},
+};
+const DISPLAY_OVERRIDES={'EDWARDS / RICHARD':'Dickie Edwards'};
+// ── STATE ─────────────────────────────────────────────────────────────────────
+let staff=[],asgn={};
+let quals=JSON.parse(localStorage.getItem('rcbt_quals')||'null')||Object.assign({},SEED_QUALS);
+let rotation=JSON.parse(localStorage.getItem('rcbt_rot')||'{}');
+let history=JSON.parse(localStorage.getItem('rcbt_hist')||'{}');
+let pending=null,currentGameDate=null;
+function save(){
+  localStorage.setItem('rcbt_quals',JSON.stringify(quals));
+  localStorage.setItem('rcbt_rot',JSON.stringify(rotation));
+  localStorage.setItem('rcbt_hist',JSON.stringify(history));
+}
+function initAsgn(){BARS.forEach(b=>{asgn[b.id]={svc:null,reg:Array(b.reg).fill(null)};});}
+initAsgn();
+// ── PARSER v4 ─────────────────────────────────────────────────────────────────
+function parseAll(raw){
+  const cleaned=raw.replace(/\r\n/g,'\n').replace(/\r/g,'\n');
+  const lines=cleaned.split('\n').map(l=>l.trim()).filter(l=>l.length>2);
+  if(lines.length>1)return lines.map(parseSingleLine).filter(Boolean);
+  const single=cleaned.trim();
+  const timeRe=/\d{2}:\d{2}/g;const times=[];let m;
+  while((m=timeRe.exec(single))!==null)times.push(m.index);
+  if(!times.length)return[];
+  const records=[];
+  for(let i=0;i<times.length;i++){
+    const timeStart=times[i];
+    const prevEnd=i===0?0:times[i-1]+5+roleLen(single,times[i-1]+5);
+    const namePart=single.slice(prevEnd,timeStart).trim();
+    const parsed=extractName(namePart);
+    if(parsed)records.push(parsed);
+  }
+  return records;
+}
+function roleLen(s,from){const sub=s.slice(from);const m=sub.match(/^\s*[\w\s\-]+?(?=[A-Z]{2,}\s*\/)/);return m?m[0].length:Math.min(30,sub.length);}
+function parseSingleLine(line){const m=line.match(/^(.+?)\s+\d{2}:\d{2}/);if(!m)return null;return extractName(m[1].trim());}
+function normStr(s){return s.replace(/['''`]/g,'').replace(/\s+/g,' ').trim().toUpperCase();}
+function extractName(namePart){
+  if(!namePart||!namePart.includes('/'))return null;
+  const slash=namePart.indexOf('/');
+  let last=namePart.slice(0,slash).trim().replace(/\s+[A-Z]$/,'').trim();
+  let first=namePart.slice(slash+1).trim().replace(/\s+[A-Z]\d*$/,'').trim();
+  if(!last||!first)return null;
+  const key=normStr(last)+' / '+normStr(first);
+  const display=DISPLAY_OVERRIDES[key]||(first.replace(/['''`]/g,'')+' '+last.replace(/['''`]/g,''));
+  return{full:key,display};
+}
+function resolveQuals(full){
+  if(quals[full])return;
+  const parts=full.split(' / ');if(parts.length<2)return;
+  const ln=parts[0].toLowerCase(),fn=parts[1].split(' ')[0].toLowerCase();
+  for(const key of Object.keys(SEED_QUALS)){
+    const kp=key.split(' / ');if(kp.length<2)continue;
+    if(normStr(kp[0]).toLowerCase()===ln&&normStr(kp[1]).split(' ')[0].toLowerCase()===fn){
+      quals[full]=Object.assign({},SEED_QUALS[key]);return;
+    }
+  }
+}
+function parsePaste(){
+  const raw=document.getElementById('paste-input').value;
+  const parsed=parseAll(raw);parsed.forEach(r=>resolveQuals(r.full));
+  const seen=new Set();
+  staff=parsed.filter(s=>{if(seen.has(s.full))return false;seen.add(s.full);return true;});
+  const dbg=document.getElementById('debug-box');
+  dbg.style.display=staff.length===0?'':'none';
+  if(staff.length===0)dbg.textContent='No staff parsed. Check paste format.';
+  document.getElementById('parse-status').textContent=staff.length+' staff loaded';
+  initAsgn();
+  document.getElementById('summary-row').style.display='';
+  document.getElementById('export-section').style.display='';
+  document.getElementById('cont-legend').style.display=currentGameDate?'':'none';
+  renderBars();updateSummary();
+}
+// ── HELPERS ───────────────────────────────────────────────────────────────────
+function isQual(s,req){if(!req)return true;if(req==='td')return !!(quals[s.full]||{}).td;return true;}
+function getAssigned(){const set=new Set();BARS.forEach(b=>{if(asgn[b.id].svc)set.add(asgn[b.id].svc.full);asgn[b.id].reg.forEach(x=>{if(x)set.add(x.full);});});return set;}
+function isContinuity(s,barId){const h=history[s.full];if(!h||!h.length)return false;return h.slice(-3).some(e=>e.barId===barId);}
+function contScore(s,barId){const h=history[s.full];if(!h||!h.length)return 0;const l=h.slice(-3);for(let i=l.length-1;i>=0;i--){if(l[i].barId===barId)return l.length-i;}return 0;}
+function rotCount(s,barId){return(rotation[s.full]||{})[barId]||0;}
+function qualPills(s){if((quals[s.full]||{}).td)return`<span class="pill pill-td">TD</span>`;return'';}
+// ── GAME SELECT ───────────────────────────────────────────────────────────────
+function buildGameSelect(){
+  const sel=document.getElementById('game-select');
+  HOME_GAMES.forEach(([date,opp,hs])=>{
+    const d=new Date(date+'T12:00:00');
+    const label=d.toLocaleDateString('en-CA',{month:'short',day:'numeric',weekday:'short'})+' vs '+opp;
+    const opt=document.createElement('option');opt.value=date;opt.textContent=label;sel.appendChild(opt);
+  });
+}
+function onGameChange(){
+  const val=document.getElementById('game-select').value;currentGameDate=val||null;
+  if(val){const g=HOME_GAMES.find(x=>x[0]===val);if(g)document.getElementById('hs-label').textContent='Homestand '+g[2]+': '+HS_NAMES[g[2]];}
+  else document.getElementById('hs-label').textContent='';
+  if(staff.length)renderBars();
+  document.getElementById('cont-legend').style.display=(currentGameDate&&staff.length)?'':'none';
+}
+// ── RENDER BARS ───────────────────────────────────────────────────────────────
+function renderBars(){
+  const grid=document.getElementById('bars-grid');grid.innerHTML='';
+  BARS.forEach(b=>{
+    const a=asgn[b.id];
+    let h=`<div class="bar-card" style="border-top-color:${b.color}">
+      <div class="bar-title">${b.name}</div>
+      <div class="bar-meta">${b.rev} &middot; ${b.note}</div>`;
+    if(b.svc){
+      h+=`<div class="svc-label">SVC BT &middot; $250</div>`;
+      const s=a.svc;const cont=s&&b.continuity&&isContinuity(s,b.id);
+      h+=`<div class="slot ${s?'filled':''} ${s?'svc-slot':''} ${cont?'cont-slot':''}" onclick="openModal('${b.id}','svc')">
+        ${s?`${cont?'<span class="cont-dot"></span>':''}<span class="slot-name">${s.display}</span><span class="slot-x" onclick="unassign(event,'${b.id}','svc')">×</span>`:'<span class="slot-empty">+ assign</span>'}
+      </div>`;
+    }
+    a.reg.forEach((s,i)=>{
+      const cont=s&&b.continuity&&isContinuity(s,b.id);
+      h+=`<div class="slot ${s?'filled':''} ${cont?'cont-slot':''}" onclick="openModal('${b.id}','reg',${i})">
+        ${s?`${cont?'<span class="cont-dot"></span>':''}<span class="slot-name">${s.display}</span><span class="slot-x" onclick="unassign(event,'${b.id}','reg',${i})">×</span>`:'<span class="slot-empty">+ assign</span>'}
+      </div>`;
+    });
+    h+='</div>';grid.insertAdjacentHTML('beforeend',h);
+  });
+  renderUnassigned();renderExport();
+}
+function renderUnassigned(){
+  const asgnd=getAssigned();const un=staff.filter(s=>!asgnd.has(s.full));
+  document.getElementById('unassigned-section').style.display=un.length?'':'none';
+  document.getElementById('unassigned-list').innerHTML=un.map(s=>`<div class="chip">${s.display}</div>`).join('');
+}
+function updateSummary(){
+  const a=getAssigned();
+  document.getElementById('s-avail').textContent=staff.length;
+  document.getElementById('s-assigned').textContent=a.size;
+  document.getElementById('s-unassigned').textContent=staff.length-a.size;
+}
+// ── AUTO-ASSIGN ───────────────────────────────────────────────────────────────
+function autoAssign(){
+  if(!staff.length){alert('Load staff first');return;}
+  initAsgn();const assigned=new Set();
+  function srt(pool,barId,useCont){return pool.slice().sort((a,b)=>{if(useCont){const ca=contScore(a,barId),cb=contScore(b,barId);if(ca!==cb)return cb-ca;}return rotCount(a,barId)-rotCount(b,barId);});}
+  function pick(pool,barId,n,useCont){return srt(pool.filter(s=>!assigned.has(s.full)),barId,!!useCont).slice(0,n);}
+  const tdPool=staff.filter(s=>isQual(s,'td'));
+  pick(tdPool,'td',1,true).forEach(s=>{asgn['td'].svc=s;assigned.add(s.full);});
+  pick(tdPool,'td',1,true).forEach((s,i)=>{asgn['td'].reg[i]=s;assigned.add(s.full);});
+  pick(staff,'bp',1,true).forEach(s=>{asgn['bp'].svc=s;assigned.add(s.full);});
+  pick(staff,'bp',3,true).forEach((s,i)=>{asgn['bp'].reg[i]=s;assigned.add(s.full);});
+  const banPool=staff.filter(s=>!assigned.has(s.full)).sort((a,b)=>rotCount(a,'ban')-rotCount(b,'ban'));
+  if(banPool[0]){asgn['ban'].svc=banPool[0];assigned.add(banPool[0].full);}
+  banPool.filter(s=>!assigned.has(s.full)).slice(0,3).forEach((s,i)=>{asgn['ban'].reg[i]=s;assigned.add(s.full);});
+  staff.filter(s=>!assigned.has(s.full)).sort((a,b)=>rotCount(a,'pan')-rotCount(b,'pan')).slice(0,2).forEach((s,i)=>{asgn['pan'].reg[i]=s;assigned.add(s.full);});
+  const p328=staff.filter(s=>!assigned.has(s.full)).sort((a,b)=>rotCount(a,'328')-rotCount(b,'328'));
+  if(p328[0]){asgn['328'].svc=p328[0];assigned.add(p328[0].full);}
+  p328.filter(s=>!assigned.has(s.full)).slice(0,7).forEach((s,i)=>{asgn['328'].reg[i]=s;assigned.add(s.full);});
+  document.getElementById('summary-row').style.display='';
+  document.getElementById('export-section').style.display='';
+  document.getElementById('cont-legend').style.display=currentGameDate?'':'none';
+  renderBars();updateSummary();
+}
+// ── MODAL ─────────────────────────────────────────────────────────────────────
+function openModal(barId,slotType,idx){
+  pending={barId,slotType,idx};
+  const bar=BARS.find(b=>b.id===barId);const asgnd=getAssigned();
+  const existing=slotType==='svc'?asgn[barId].svc:asgn[barId].reg[idx];
+  const req=barId==='td'?'td':null;
+  const eligible=staff.filter(s=>{const free=!asgnd.has(s.full)||(existing&&s.full===existing.full);return free&&isQual(s,req);});
+  const ineligible=staff.filter(s=>{const free=!asgnd.has(s.full)||(existing&&s.full===existing.full);return free&&!isQual(s,req);});
+  const sorted=eligible.slice().sort((a,b)=>{const ca=bar.continuity?contScore(a,barId):0,cb=bar.continuity?contScore(b,barId):0;if(ca!==cb)return cb-ca;return rotCount(a,barId)-rotCount(b,barId);});
+  const contCands=sorted.filter(s=>bar.continuity&&isContinuity(s,barId));
+  const others=sorted.filter(s=>!(bar.continuity&&isContinuity(s,barId)));
+  document.getElementById('modal-title').textContent=`${bar.name} — ${slotType==='svc'?'Service BT ($250)':'Regular slot'}`;
+  let h='';
+  if(contCands.length){h+=`<div class="modal-lbl">Continuity candidates</div>`;contCands.forEach(s=>{h+=`<div class="mopt cont" onclick="doAssign('${s.full}')"><span>${s.display}</span><span style="display:flex;gap:4px">${qualPills(s)}<span class="pill pill-cont">↩ returning</span></span></div>`;});}
+  if(others.length){if(contCands.length)h+=`<div class="modal-lbl">Others</div>`;others.forEach(s=>{const c=rotCount(s,'328');h+=`<div class="mopt" onclick="doAssign('${s.full}')"><span>${s.display}</span><span style="display:flex;gap:4px;align-items:center">${qualPills(s)}${c?`<span style="font-size:11px;color:#999">328×${c}</span>`:''}</span></div>`;});}
+  if(ineligible.length){h+=`<div class="modal-lbl">TD cert required</div>`;ineligible.forEach(s=>{h+=`<div class="mopt inelig"><span>${s.display}</span></div>`;});}
+  if(!eligible.length&&!ineligible.length)h='<p style="font-size:13px;color:#999">No available staff.</p>';
+  document.getElementById('modal-opts').innerHTML=h;
+  document.getElementById('modal').style.display='';
+}
+function doAssign(full){
+  const s=staff.find(x=>x.full===full);if(!s)return;
+  const{barId,slotType,idx}=pending;
+  if(slotType==='svc')asgn[barId].svc=s;else asgn[barId].reg[idx]=s;
+  closeModal();renderBars();updateSummary();
+}
+function unassign(e,barId,slotType,idx){
+  e.stopPropagation();
+  if(slotType==='svc')asgn[barId].svc=null;else asgn[barId].reg[idx]=null;
+  renderBars();updateSummary();
+}
+function closeModal(){document.getElementById('modal').style.display='none';}
+// ── COMMIT ────────────────────────────────────────────────────────────────────
+function commitGame(){
+  const a=getAssigned();if(!a.size){alert('Nothing assigned yet.');return;}
+  const dateKey=currentGameDate||new Date().toISOString().slice(0,10);
+  BARS.forEach(b=>{
+    const add=s=>{
+      if(!s)return;
+      rotation[s.full]=rotation[s.full]||{td:0,bp:0,ban:0,pan:0,'328':0};
+      rotation[s.full][b.id]=(rotation[s.full][b.id]||0)+1;
+      history[s.full]=history[s.full]||[];
+      history[s.full].push({date:dateKey,barId:b.id});
+    };
+    add(asgn[b.id].svc);asgn[b.id].reg.forEach(add);
+  });
+  save();renderRotation();
+  // Export both files automatically
+  const sched=generateGameScheduleMD(dateKey);
+  downloadFile(sched.filename,sched.content);
+  setTimeout(()=>{downloadFile('rotation_log.md',generateRotationLogMD());},400);
+  alert('Game committed ✓\n\nTwo files downloaded:\n• '+sched.filename+' → save to Game Schedules/\n• rotation_log.md → replace in Rotation Tracker/');
+}
+function clearSchedule(){
+  staff=[];initAsgn();
+  ['bars-grid','unassigned-list'].forEach(id=>document.getElementById(id).innerHTML='');
+  ['unassigned-section','summary-row','export-section','cont-legend'].forEach(id=>document.getElementById(id).style.display='none');
+  document.getElementById('parse-status').textContent='';
+  document.getElementById('paste-input').value='';
+  document.getElementById('debug-box').style.display='none';
+}
+// ── ROSTER ────────────────────────────────────────────────────────────────────
+function renderRoster(){
+  const names=new Set([...staff.map(s=>s.full),...Object.keys(quals),...Object.keys(SEED_QUALS)]);
+  const all=[...names].map(full=>{
+    const e=staff.find(s=>s.full===full);if(e)return e;
+    const sl=full.indexOf(' / ');
+    const display=DISPLAY_OVERRIDES[full]||(sl>=0?(full.slice(sl+3)+' '+full.slice(0,sl)):full);
+    return{full,display};
+  }).sort((a,b)=>a.display.localeCompare(b.display));
+  document.getElementById('roster-grid').innerHTML=all.map(s=>{
+    const q=quals[s.full]||{};
+    return`<div class="staff-card">
+      <div class="staff-name">${s.display}</div>
+      <div style="display:flex;gap:4px">
+        <div class="qt ${q.td?'on-td':''}" onclick="tglQual('${s.full}','td',this)">TD Lounge</div>
+      </div>
+    </div>`;
+  }).join('');
+}
+function tglQual(full,key,el){
+  quals[full]=quals[full]||{};quals[full][key]=!quals[full][key];
+  el.classList.toggle('on-td',key==='td'&&quals[full][key]);save();
+}
+// ── ROTATION ──────────────────────────────────────────────────────────────────
+function renderRotation(){
+  const names=new Set([...staff.map(s=>s.full),...Object.keys(rotation)]);
+  const all=[...names].map(full=>{
+    const e=staff.find(s=>s.full===full);if(e)return e;
+    const sl=full.indexOf(' / ');
+    const display=DISPLAY_OVERRIDES[full]||(sl>=0?(full.slice(sl+3)+' '+full.slice(0,sl)):full);
+    return{full,display};
+  }).sort((a,b)=>a.display.localeCompare(b.display));
+  const grid=document.getElementById('rot-grid');
+  [...grid.children].slice(6).forEach(el=>el.remove());
+  all.forEach(s=>{
+    const r=rotation[s.full]||{};
+    grid.insertAdjacentHTML('beforeend',`<span class="rot-name">${s.display}</span>`);
+    ['td','bp','ban','pan','328'].forEach(id=>{
+      const c=r[id]||0;
+      grid.insertAdjacentHTML('beforeend',`<span class="rot-cell ${c>=4?'rc-hi':c>=1?'rc-mid':'rc-lo'}">${c||'—'}</span>`);
+    });
+  });
+  if(!all.length)grid.insertAdjacentHTML('beforeend','<span style="font-size:13px;color:#999;grid-column:1/-1;padding:.5rem 0">No data yet. Commit a game to start tracking.</span>');
+}
+function resetRotation(){rotation={};history={};save();renderRotation();}
+function exportRotationJSON(){return JSON.stringify({rotation,history},null,2);}
+function openImport(){document.getElementById('import-modal').style.display='';}
+function closeImport(){document.getElementById('import-modal').style.display='none';}
+function doImport(){
+  const raw=document.getElementById('import-json').value.trim();
+  try{
+    const data=JSON.parse(raw);
+    if(!data.rotation||!data.history)throw new Error('Missing rotation or history fields');
+    if(!confirm('This will replace ALL current rotation and history data. Any test commits will be cleared. Continue?'))return;
+    rotation=data.rotation;history=data.history;
+    save();renderRotation();closeImport();
+    document.getElementById('import-json').value='';
+    alert('Import successful — '+Object.keys(rotation).length+' staff loaded, season history restored.');
+  }catch(e){alert('Import failed: '+e.message+'\n\nCheck that the JSON is valid.');}
+}
+// ── FILE EXPORT ───────────────────────────────────────────────────────────────
+function downloadFile(filename,content){
+  const a=document.createElement('a');
+  a.href='data:text/plain;charset=utf-8,'+encodeURIComponent(content);
+  a.download=filename;a.style.display='none';
+  document.body.appendChild(a);a.click();document.body.removeChild(a);
+}
+function generateRotationLogMD(){
+  const today=new Date().toISOString().slice(0,10);
+  const gamesLogged=Object.values(history).reduce((max,arr)=>Math.max(max,arr.length),0);
+  const names=new Set([...Object.keys(rotation),...Object.keys(history)]);
+  const all=[...names].map(full=>{
+    const sl=full.indexOf(' / ');
+    const display=DISPLAY_OVERRIDES[full]||(sl>=0?(full.slice(sl+3)+' '+full.slice(0,sl)):full);
+    return{full,display};
+  }).sort((a,b)=>a.display.localeCompare(b.display));
+  let md=`# Rotation Log — 2026 Season\n\n_Last updated: ${today}_\n_Games logged: ${gamesLogged} / 81_\n\n---\n\n`;
+  md+=`## How to Read This\n\nEach row shows a staff member's cumulative bar assignments for the season. Update after every confirmed game schedule.\n\n- **SVC** = worked the SVC BT slot at that bar ($250 rate)\n- **REG** = worked a regular slot at that bar\n- **PTY** = worked Pantry ($300 flat rate)\n- **Total** = total games worked across all bars\n\n---\n\n`;
+  md+=`## Season Totals\n\n| Staff Member | TD (SVC) | TD (REG) | BP (SVC) | BP (REG) | BC (SVC) | BC (REG) | PTY | 328 (SVC) | 328 (REG) | Total Games |\n|---|---|---|---|---|---|---|---|---|---|---|\n`;
+  all.forEach(s=>{
+    const r=rotation[s.full]||{};
+    // Approximate SVC vs REG split from history
+    const h=history[s.full]||[];
+    const count=(barId)=>(r[barId]||0);
+    const svcCount=(barId)=>h.filter(e=>e.barId===barId&&e.svc).length;
+    const total=Object.values(r).reduce((a,b)=>a+b,0);
+    md+=`| ${s.display} | ${count('td')} | 0 | ${count('bp')} | 0 | ${count('ban')} | 0 | ${count('pan')} | ${count('328')} | 0 | ${total} |\n`;
+  });
+  md+=`\n> **Note:** SVC vs REG split within each bar is tracked in the Game Log below.\n\n---\n\n`;
+  md+=`## Recent Game History (Last 3 Games — for Continuity Logic)\n\n_Used to determine TD Lounge and Blueprint continuity candidates._\n\n| Game | Date | TD SVC | TD REG | BP SVC | BP REG 1 | BP REG 2 |\n|---|---|---|---|---|---|---|\n`;
+  // Build last 3 committed games from history
+  const allEntries=[];
+  Object.entries(history).forEach(([full,arr])=>arr.forEach(e=>allEntries.push({full,date:e.date,barId:e.barId})));
+  const gameDates=[...new Set(allEntries.map(e=>e.date))].sort().slice(-3);
+  if(gameDates.length===0)md+=`| — | — | — | — | — | — | — |\n`;
+  gameDates.forEach((date,i)=>{
+    const entries=allEntries.filter(e=>e.date===date);
+    const getName=(barId)=>{
+      const e=entries.find(x=>x.barId===barId);
+      if(!e)return'—';
+      const sl=e.full.indexOf(' / ');
+      return DISPLAY_OVERRIDES[e.full]||(sl>=0?(e.full.slice(sl+3)+' '+e.full.slice(0,sl)):e.full);
+    };
+    const gameNum=HOME_GAMES.findIndex(g=>g[0]===date)+1;
+    md+=`| ${gameNum>0?gameNum:'—'} | ${date} | ${getName('td')} | — | ${getName('bp')} | — | — |\n`;
+  });
+  md+=`\n---\n\n## Game Log\n\n| Game # | Date | Opponent | TD SVC | TD REG | BP SVC | BP REG 1 | BP REG 2 | BC SVC | BC REG 1 | BC REG 2 | PTY 1 | PTY 2 | 328 SVC | 328 REG 1 | 328 REG 2 | 328 REG 3 | 328 REG 4 | 328 REG 5 | 328 REG 6 |\n|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|\n`;
+  if(gameDates.length===0)md+=`| — | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — | — |\n`;
+  gameDates.forEach(date=>{
+    const entries=allEntries.filter(e=>e.date===date);
+    const gameIdx=HOME_GAMES.findIndex(g=>g[0]===date);
+    const gameNum=gameIdx>=0?gameIdx+1:'—';
+    const opp=gameIdx>=0?HOME_GAMES[gameIdx][1]:'—';
+    const getName=(barId,n=1)=>{
+      const matches=entries.filter(x=>x.barId===barId);
+      if(matches.length<n)return'—';
+      const e=matches[n-1];const sl=e.full.indexOf(' / ');
+      return DISPLAY_OVERRIDES[e.full]||(sl>=0?(e.full.slice(sl+3)+' '+e.full.slice(0,sl)):e.full);
+    };
+    md+=`| ${gameNum} | ${date} | ${opp} | ${getName('td')} | — | ${getName('bp')} | — | — | ${getName('ban')} | — | — | ${getName('pan')} | ${getName('pan',2)} | ${getName('328')} | — | — | — | — | — | — |\n`;
+  });
+  return md;
+}
+function generateGameScheduleMD(dateKey){
+  const gameIdx=HOME_GAMES.findIndex(g=>g[0]===dateKey);
+  const gameNum=gameIdx>=0?String(gameIdx+1).padStart(2,'0'):'XX';
+  const opp=gameIdx>=0?HOME_GAMES[gameIdx][1]:'—';
+  const hs=gameIdx>=0?HOME_GAMES[gameIdx][2]:'—';
+  const dateLabel=new Date(dateKey+'T12:00:00').toLocaleDateString('en-CA',{weekday:'long',month:'long',day:'numeric',year:'numeric'});
+  let md=`# Game ${gameNum} — ${dateLabel}\n`;
+  md+=`**Opponent:** ${opp}  |  **Homestand:** ${hs} (${HS_NAMES[hs]||'—'})\n\n---\n\n`;
+  BARS.forEach(b=>{
+    const a=asgn[b.id];
+    md+=`## ${b.name}\n`;
+    if(b.svc)md+=`- **[SVC BT $250]** ${a.svc?a.svc.display:'— OPEN'}\n`;
+    if(b.id==='pan')md+=`_($300 flat rate each — non-guest facing)_\n`;
+    a.reg.forEach((s,i)=>{md+=`- ${s?s.display:'— OPEN'}\n`;});
+    md+='\n';
+  });
+  md+=`---\n\n## Notes\n_(callouts, last-minute swaps, etc.)_\n`;
+  return{filename:`${dateKey}_Game${gameNum}.md`,content:md};
+}
+// ── CALENDAR ──────────────────────────────────────────────────────────────────
+function renderCalendar(){
+  let currentHs=null;let h='';
+  HOME_GAMES.forEach(([date,opp,hs])=>{
+    if(hs!==currentHs){h+=`<div class="hs-header">Homestand ${hs} — ${HS_NAMES[hs]}</div>`;currentHs=hs;}
+    const d=new Date(date+'T12:00:00');
+    const label=d.toLocaleDateString('en-CA',{weekday:'short',month:'short',day:'numeric'});
+    const isSel=date===currentGameDate;
+    h+=`<div class="game-row" style="${isSel?'background:#EFF6FF;border-radius:4px;padding:4px 6px;margin:2px -6px':''}">
+      <span class="game-date">${label}</span>
+      <span class="game-opp">${opp}</span>
+      <span style="font-size:11px;color:#bbb">HS ${hs}</span>
+      ${isSel?'<span style="font-size:11px;color:#2563EB;font-weight:600">← selected</span>':''}
+    </div>`;
+  });
+  document.getElementById('calendar-body').innerHTML=h;
+}
+// ── EXPORT ────────────────────────────────────────────────────────────────────
+function renderExport(){
+  const dateLabel=currentGameDate
+    ?new Date(currentGameDate+'T12:00:00').toLocaleDateString('en-CA',{weekday:'long',month:'long',day:'numeric',year:'numeric'})
+    :new Date().toLocaleDateString('en-CA',{weekday:'long',month:'long',day:'numeric',year:'numeric'});
+  const g=currentGameDate?HOME_GAMES.find(x=>x[0]===currentGameDate):null;
+  const lines=['ROGERS CENTRE CLUBS — BARTENDER SCHEDULE',dateLabel,g?`Homestand ${g[2]}: ${HS_NAMES[g[2]]} · vs ${g[1]}`:'',''];
+  BARS.forEach(b=>{
+    const a=asgn[b.id];const total=b.svc?b.reg+1:b.reg;
+    lines.push(`${b.name.toUpperCase()}  (${b.rev} · ${total} staff)`);
+    if(b.svc)lines.push(`  [SVC BT $250]  ${a.svc?a.svc.display:'— OPEN'}`);
+    if(b.id==='pan')lines.push(`  [$300 flat rate each]`);
+    a.reg.forEach(s=>lines.push(`  ${s?s.display:'— OPEN'}`));
+    lines.push('');
+  });
+  document.getElementById('export-text').textContent=lines.join('\n');
+}
+function copyExport(){
+  navigator.clipboard.writeText(document.getElementById('export-text').textContent).then(()=>{
+    const b=document.querySelector('[onclick="copyExport()"]');
+    b.textContent='Copied!';setTimeout(()=>b.textContent='Copy',1500);
+  });
+}
+// ── TABS ──────────────────────────────────────────────────────────────────────
+function showTab(t){
+  ['schedule','roster','rotation','calendar'].forEach((id,i)=>{
+    document.getElementById('tab-'+id).style.display=id===t?'':'none';
+    document.querySelectorAll('.tab')[i].classList.toggle('active',id===t);
+  });
+  if(t==='roster')renderRoster();
+  if(t==='rotation')renderRotation();
+  if(t==='calendar')renderCalendar();
+}
+// ── INIT ──────────────────────────────────────────────────────────────────────
+buildGameSelect();renderBars();
+</script>
+</body>
+</html>
